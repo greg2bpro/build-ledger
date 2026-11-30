@@ -91,6 +91,24 @@ async function copy(text) {
   toast('Copied');
 }
 
+// ---------- launching (only when running from the local server on this PC) ----------
+let canLaunch = false;
+fetch('./api/ping', { cache: 'no-store' })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((j) => { if (j && j.launcher) { canLaunch = true; render(true); } })
+  .catch(() => {});
+const localFolder = (p) => { const l = locs(p).find(isLocal); return l ? l.where : ''; };
+const LAUNCHABLE = /\.(vbs|bat|cmd|exe|lnk)$/i;
+const launchable = (p) => canLaunch && !!localFolder(p) && LAUNCHABLE.test((p.launch || '').trim().replace(/^"|"$/g, ''));
+async function localAction(kind, body) {
+  try {
+    const r = await fetch(`./api/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Build-Ledger': '1' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    toast(r.ok ? (kind === 'launch' ? `Launching ${body.name}…` : 'Opening folder…') : (j.error || 'That did not work.'));
+  } catch { toast('The local Build Ledger is not running.'); }
+}
+const launchEntry = (p) => localAction('launch', { folder: localFolder(p), launch: p.launch.trim(), name: p.name });
+
 function applyLook() {
   const d = dark();
   app.classList.toggle('dark', d);
@@ -209,7 +227,7 @@ function desktopMain() {
     h += `<div class="grp"><h3>${esc(label)} <span class="n">${list.length}</span></h3><div class="icons">` + list.map((p) => {
       const k = kids(p.id).length, tl = tasksOf(p);
       return `<div class="hov"><button class="ico" data-act="sel" data-id="${p.id}" aria-pressed="${S.sel === p.id}"><span class="tile${p.st === 'idea' ? ' dashed' : ''}" style="background:hsl(${hue(p.name)} 38% 40%);--tc:${stCol(p.st)}">${esc(initials(p.name))}<span class="dot" style="color:${stCol(p.st)}"></span>${k ? `<span class="add" title="${k} add-on${k > 1 ? 's' : ''}">${k}</span>` : ''}${hasCloud(p) ? '<span class="cl" title="Has a cloud location">C</span>' : ''}</span><span class="t">${esc(p.name)}</span></button>` +
-        `<span class="pop"><b>${esc(p.name)}</b><br>${esc(p.kind)} · ${esc(p.mw)}<br>${esc(p.desc)}<br><br>Updated ${esc(p.up)}${tl.length ? ` · Tasks ${tdone(p)}/${tl.length}` : ''}<br>${toolTip(p)}</span></div>`;
+        `<span class="pop"><b>${esc(p.name)}</b><br>${esc(p.kind)} · ${esc(p.mw)}<br>${esc(p.desc)}${launchable(p) ? '<br><br>Double-click to launch' : ''}<br><br>Updated ${esc(p.up)}${tl.length ? ` · Tasks ${tdone(p)}/${tl.length}` : ''}<br>${toolTip(p)}</span></div>`;
     }).join('') + '</div></div>';
   }
   if (!any) h += emptyMsg();
@@ -274,7 +292,7 @@ function form(p, parentId) {
     `<label>Add-on of<select id="f-parent">${par}</select></label></div>` +
     `<div class="lab">Where it lives (blank rows are ignored)</div><div id="locrows" style="display:flex;flex-direction:column;gap:6px">${lr}</div>` +
     `<div><button class="btn sm" data-act="addloc">+ Another location</button></div>` +
-    `<label>Launch command or how to start it<input id="f-launch" value="${esc(p.launch)}" placeholder="e.g. npm run dev"></label>` +
+    `<label>Launch command or how to start it<input id="f-launch" value="${esc(p.launch)}" placeholder="e.g. Start PostKeeper (tray).vbs"></label><span class="hint" style="font-size:12px;color:var(--muted)">A .vbs, .bat, .cmd, .exe or .lnk file in the first local folder gets a Launch button on this PC.</span>` +
     `<label>Last updated<input id="f-up" type="date" value="${esc(p.up)}"></label>` +
     `<label>Built with (comma separated)<input id="f-tools" value="${esc(tools(p).map((t) => t[0]).join(', '))}"></label>` +
     `<label>Description<textarea id="f-desc" rows="3">${esc(p.desc)}</textarea></label>` +
@@ -301,12 +319,13 @@ function detail() {
   const tl = tools(p).map((t) => `<div class="trow"><span class="tool">${esc(t[0])}</span><span class="n">${esc(t[1])}</span></div>`).join('');
   const lc = locs(p).length ? locs(p).map((l, i) => {
     const loc = isLocal(l), url = isUrl(l.where);
-    const action = url ? `<a class="btn sm" href="${esc(l.where)}" target="_blank" rel="noopener">Open</a>` : `<button class="btn sm" data-act="copyloc" data-i="${i}">Copy ${loc ? 'path' : ''}</button>`;
+    const action = url ? `<a class="btn sm" href="${esc(l.where)}" target="_blank" rel="noopener">Open</a>`
+      : `${canLaunch && loc ? `<button class="btn sm" data-act="openloc" data-i="${i}">Open folder</button>` : ''}<button class="btn sm" data-act="copyloc" data-i="${i}">Copy ${loc ? 'path' : ''}</button>`;
     return `<div class="lrow"><div class="h"><span><span class="loc ${loc ? 'local' : 'cloud'}">${loc ? 'Local' : 'Cloud'}</span> <span style="font-size:13px;font-weight:500">${esc(l.type)}${l.label ? ' · ' + esc(l.label) : ''}</span></span>${action}</div><div class="path">${url ? `<a href="${esc(l.where)}" target="_blank" rel="noopener">${esc(l.where)}</a>` : esc(l.where)}</div></div>`;
   }).join('') : '<div class="mono">Not created yet. Add a location when it exists.</div>';
   let h = `<aside class="detail"><div class="dh"><div><div class="eyebrow">${par ? `Add-on of <button class="link" data-act="sel" data-id="${par.id}">${esc(par.name)}</button>` : 'Entry'}</div><h3>${esc(p.name)}</h3></div><div class="right">${pill(p.st)}${closeBtn}</div></div>` +
     `<div class="chips"><span class="kind">${esc(p.kind)}</span><span class="kind">Made with: ${esc(p.mw)}</span></div>` +
-    `<div class="acts"><button class="btn pri" data-act="edit">Edit</button><button class="btn" data-act="bump" title="Set the updated date to today">Mark updated today</button></div>` +
+    `<div class="acts">${launchable(p) ? '<button class="btn pri" data-act="launch">▶ Launch</button><button class="btn" data-act="edit">Edit</button>' : '<button class="btn pri" data-act="edit">Edit</button>'}<button class="btn" data-act="bump" title="Set the updated date to today">Mark updated today</button></div>` +
     (p.desc ? `<p style="font-size:14px;white-space:pre-wrap">${esc(p.desc)}</p>` : '') +
     `<div><div class="eyebrow" style="margin-bottom:7px">Where it lives</div><div class="addons">${lc}</div></div>` +
     `<dl class="kv">${p.launch ? `<dt>Launch</dt><dd><div class="pathrow"><div class="path">${esc(p.launch)}</div><button class="btn sm" data-act="copylaunch">Copy</button></div></dd>` : ''}` +
@@ -400,6 +419,12 @@ document.addEventListener('click', (e) => {
   S.sel = null;
   render();
 });
+// Desktop view: double-click an icon to launch it (when it has a launcher and this is the local version).
+app.addEventListener('dblclick', (e) => {
+  const ico = e.target.closest('.ico');
+  const p = ico && byId(ico.dataset.id);
+  if (p && launchable(p)) launchEntry(p);
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.go) { e.preventDefault(); document.getElementById(e.target.dataset.go).click(); }
   if (e.key === 'Escape') {
@@ -485,6 +510,8 @@ app.addEventListener('click', async (e) => {
     case 'lgdel': if (!confirm('Delete this note?')) return; db.deleteNote(t.dataset.nid); break;
     case 'bump': db.touchEntry(cur.id, { up: db.today() }); toast('Marked updated today'); break;
     case 'copyloc': copy(locs(cur)[i].where); return;
+    case 'openloc': localAction('open', { folder: locs(cur)[i].where }); return;
+    case 'launch': launchEntry(cur); return;
     case 'copylaunch': copy(cur.launch); return;
     case 'sel': S.sel = id; S.editing = null; S.adding = null; break;
     case 'close': S.sel = null; break;

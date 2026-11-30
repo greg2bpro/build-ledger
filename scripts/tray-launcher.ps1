@@ -25,7 +25,7 @@ if (-not (Test-Path (Join-Path $root 'node_modules'))) {
 }
 Start-Process -FilePath 'cmd.exe' -ArgumentList '/c npm run build' -WindowStyle Hidden -Wait
 
-$server = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c npm run preview' -WindowStyle Hidden -PassThru
+$server = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c node server/local-server.mjs' -WindowStyle Hidden -PassThru
 
 # Wait up to 20 seconds for the server to answer, then open the browser.
 for ($i = 0; $i -lt 40; $i++) {

@@ -8,4 +8,4 @@ if not exist node_modules (
 )
 call npm run build
 start "" http://localhost:5173
-call npm run preview
+node server\local-server.mjs

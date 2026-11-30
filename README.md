@@ -14,6 +14,12 @@ a Build Ledger icon appears in the system tray (bottom right, maybe under the ^ 
 the app opens in your browser. Right-click the tray icon to open it again or to stop it.
 If something goes wrong, the reason is written to `%TEMP%uild-ledger-tray.log`.
 
+**Launching apps (local copy only).** When Build Ledger runs from this PC, an entry whose
+**Launch** field names a `.vbs`, `.bat`, `.cmd`, `.exe` or `.lnk` file in its first local folder
+gets a **▶ Launch** button, and double-clicking its icon in Desktop view starts it. Local
+folders get an **Open folder** button. The online and phone versions don't show these.
+How it stays safe is described in `BUILD_NOTES.md`.
+
 `Start Build Ledger.bat` does the same with a visible window, which is handy for spotting errors.
 (For changing the code: `npm run dev` starts a live-reloading version on the same address.)
 

@@ -71,6 +71,19 @@ Android's folder picker. A browser can use neither, which is why this one uses t
 11. **Single-project imports** ("project update" files) so other sessions can add or update
     one project at a time. See `ADDING_PROJECTS.md`.
 
+12. **Launching apps from the local copy.** A web page can't start programs, so the local
+    copy now runs a tiny server of its own (`server/local-server.mjs`, Node, no extra
+    packages) instead of `vite preview`. Besides serving the app it can open a launcher file
+    or a folder, with these limits:
+    - it listens on `127.0.0.1` only, so other computers on the network can't reach it;
+    - it only answers the Build Ledger page itself: the request must come from
+      `http://localhost:5173`, to the right host name, with a custom header that other
+      websites can't send without permission (this blocks any other site open in the browser);
+    - it never runs a typed command. It only opens an existing `.vbs`, `.bat`, `.cmd`, `.exe`
+      or `.lnk` file that sits inside the entry's own local folder, exactly like
+      double-clicking it in File Explorer;
+    - the online version has no such server, so the buttons simply don't appear there.
+
 ## 5. Running and changing it
 
 - Use it: open the GitHub Pages address, or double-click `Start Build Ledger.bat` on the PC.
