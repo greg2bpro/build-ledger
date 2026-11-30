@@ -4,13 +4,21 @@
 // which means this app can see and change ONLY the files it created itself,
 // never anything else in your Drive.
 
+import { isAllowed } from './owner.js';
+
 export const CLIENT_ID = '727058117965-flcni0n0pc9b1ou1hr96q48plplcjn89.apps.googleusercontent.com';
-const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const SCOPE = `openid email ${DRIVE_SCOPE}`;
+const OWNER_KEY = 'build-ledger-owner-ok-v1';
 const FOLDER_NAME = 'Build Ledger';
 const FILE_NAME = 'build-ledger-data.json';
 const IDS_KEY = 'build-ledger-drive-v1';
 
 export class AuthNeeded extends Error {}
+export class NotAllowed extends Error {}
+
+// True once the owner's Google account has signed in on this device.
+export const isOwnerDevice = () => { try { return localStorage.getItem(OWNER_KEY) === '1'; } catch { return false; } };
 
 let token = null;
 let tokenExpires = 0;
@@ -49,14 +57,25 @@ export async function signIn() {
     if (!tokenClient) {
       tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, callback: () => {} });
     }
-    tokenClient.callback = (resp) => {
+    tokenClient.callback = async (resp) => {
       if (resp.error) return reject(new Error(resp.error_description || resp.error));
-      if (!google.accounts.oauth2.hasGrantedAllScopes(resp, SCOPE)) {
+      if (!google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)) {
         return reject(new Error('Google Drive access was not allowed. Tick the Drive box when signing in.'));
+      }
+      // Check which Google account this is before using it.
+      let email = '';
+      try {
+        const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${resp.access_token}` } });
+        email = r.ok ? (await r.json()).email || '' : '';
+      } catch { /* handled below */ }
+      if (!email || !(await isAllowed(email))) {
+        try { google.accounts.oauth2.revoke(resp.access_token, () => {}); } catch { /* ignore */ }
+        return reject(new NotAllowed(email ? 'This app is private. That Google account is not allowed.' : 'Could not check which Google account signed in. Try again.'));
       }
       token = resp.access_token;
       tokenExpires = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
       saveIds({ connected: true });
+      try { localStorage.setItem(OWNER_KEY, '1'); } catch { /* ignore */ }
       resolve();
     };
     tokenClient.error_callback = (err) => reject(new Error(err && err.type === 'popup_closed' ? 'Sign-in window was closed.' : 'Sign-in did not finish.'));

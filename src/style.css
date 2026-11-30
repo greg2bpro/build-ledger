@@ -176,6 +176,10 @@ tr.child .name { font-weight: 500; font-size: 14px }
 .form .locf { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border: 1px solid var(--line); border-radius: 7px; padding: 8px; background: var(--panel) }
 .form .locf .full { grid-column: 1 / -1 }
 
+.lock { margin: auto; padding: 32px 20px; max-width: 380px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center }
+.lock img { border-radius: 14px }
+.lock p { color: var(--muted) }
+.lock .lockmsg { color: var(--danger) }
 #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #1b1f1d; color: #fff; padding: 8px 14px; border-radius: 8px; font: 13px var(--f-body, sans-serif); opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; max-width: calc(100% - 32px) }
 #toast.on { opacity: 1 }
 

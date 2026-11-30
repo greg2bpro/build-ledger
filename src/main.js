@@ -2,6 +2,7 @@ import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import * as db from './store.js';
 import * as sync from './sync.js';
+import * as drive from './drive.js';
 
 registerSW({ immediate: true });
 
@@ -318,7 +319,17 @@ function detail() {
 // ---------- render ----------
 // `keep` is used for background refreshes (e.g. a sync brought in changes):
 // anything you are typing, and where your cursor is, is kept.
+function lockScreen() {
+  const st = sync.getState();
+  const busy = st.phase === 'syncing';
+  return `<div class="lock" id="lock"><img src="./icons/icon-192.png" alt="" width="64" height="64"><h1>Build Ledger</h1>
+    <p>This is a private app. Sign in with the owner's Google account to continue.</p>
+    <button class="btn pri" data-act="unlock"${busy ? ' disabled' : ''}>${busy ? 'Signing in…' : 'Sign in with Google'}</button>
+    ${st.msg ? `<p class="lockmsg">${esc(st.msg)}</p>` : ''}</div>`;
+}
+
 function render(keep) {
+  if (!drive.isOwnerDevice()) { applyLook(); app.innerHTML = lockScreen(); return; }
   if (S.sel && !byId(S.sel) && S.adding === null) { S.sel = null; S.editing = null; }
   const ctx = `${S.sel}|${S.editing}|${S.adding}`;
   let snap = null;
@@ -422,6 +433,7 @@ app.addEventListener('click', async (e) => {
       sync.syncNow(); return;
     }
     case 'connect': sync.connect(); return;
+    case 'unlock': sync.connect(); return;
     case 'syncnow': sync.syncNow(); return;
     case 'disconnect':
       if (!confirm('Stop syncing this device with Google Drive? Your list stays on this device and in Drive.')) return;
@@ -516,6 +528,6 @@ app.addEventListener('click', async (e) => {
 
 // A sync that brought in changes from another device redraws the screen, keeping what you are typing.
 db.onChange((local) => { if (!local) render(true); else refreshSyncUi(); });
-sync.onStatus(() => refreshSyncUi());
+sync.onStatus(() => { if (document.getElementById('lock') || !drive.isOwnerDevice()) render(); else refreshSyncUi(); });
 sync.start();
 render();
