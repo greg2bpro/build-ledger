@@ -208,10 +208,10 @@ const rmBtn = (act, i, n) => (n
 const addRow = (k, ph) => `<div class="addrow"><input id="add-${k}" data-go="go-${k}" placeholder="${ph}"><button class="btn sm" id="go-${k}" data-act="addopt" data-v="${k}">Add</button></div>`;
 const mvBtns = (v, i, n) => `<button class="ib" data-act="optmv" data-v="${v}" data-i="${i}" data-d="-1" aria-label="Move up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="ib" data-act="optmv" data-v="${v}" data-i="${i}" data-d="1" aria-label="Move down" title="Move down"${i < n - 1 ? '' : ' disabled'}>↓</button>`;
 function edfPanel() {
-  const st = statuses().map((s, i) => { const n = cnt('st', s.k); return `<div class="opt"><input type="color" data-f2="stc" data-i="${i}" value="${esc(s.c || '#888888')}" aria-label="Colour for ${esc(s.l)}" title="Change colour"><span class="nm">${esc(s.l)}</span><span class="hint">${n}</span>${mvBtns('st', i, statuses().length)}${rmBtn('strm', i, n)}</div>`; }).join('');
-  const kd = db.opt('kinds').map((k, i) => { const n = cnt('kind', k); return `<div class="opt"><span class="nm">${esc(k)}</span><label class="hint" title="Show this kind on the Applications tab"><input type="checkbox" data-act="kapp" data-i="${i}"${appKinds().includes(k) ? ' checked' : ''}>App</label><span class="hint">${n}</span>${mvBtns('kind', i, db.opt('kinds').length)}${rmBtn('krm', i, n)}</div>`; }).join('');
-  const mw = db.opt('madeWith').map((m, i) => { const n = cnt('mw', m); return `<div class="opt"><span class="nm">${esc(m)}</span><span class="hint">${n}</span>${mvBtns('mw', i, db.opt('madeWith').length)}${rmBtn('mwrm', i, n)}</div>`; }).join('');
-  return `<div class="edf"><div class="col"><span class="lab">Statuses · click a dot to recolour</span>${st}${addRow('st', 'New status, e.g. Needs updates')}</div><div class="col"><span class="lab">Kinds · tick App to show on Applications</span>${kd}${addRow('kind', 'New kind, e.g. Video')}</div><div class="col"><span class="lab">Made with</span>${mw}${addRow('mw', 'New option, e.g. Premiere Pro')}</div></div>`;
+  const st = statuses().map((s, i) => { const n = cnt('st', s.k); return `<div class="opt"><input type="color" data-f2="stc" data-i="${i}" value="${esc(s.c || '#888888')}" aria-label="Colour for ${esc(s.l)}" title="Change colour"><button class="nm rn" data-act="optrn" data-v="st" data-i="${i}" title="Click to rename">${esc(s.l)}</button><span class="hint">${n}</span>${mvBtns('st', i, statuses().length)}${rmBtn('strm', i, n)}</div>`; }).join('');
+  const kd = db.opt('kinds').map((k, i) => { const n = cnt('kind', k); return `<div class="opt"><button class="nm rn" data-act="optrn" data-v="kind" data-i="${i}" title="Click to rename">${esc(k)}</button><label class="hint" title="Show this kind on the Applications tab"><input type="checkbox" data-act="kapp" data-i="${i}"${appKinds().includes(k) ? ' checked' : ''}>App</label><span class="hint">${n}</span>${mvBtns('kind', i, db.opt('kinds').length)}${rmBtn('krm', i, n)}</div>`; }).join('');
+  const mw = db.opt('madeWith').map((m, i) => { const n = cnt('mw', m); return `<div class="opt"><button class="nm rn" data-act="optrn" data-v="mw" data-i="${i}" title="Click to rename">${esc(m)}</button><span class="hint">${n}</span>${mvBtns('mw', i, db.opt('madeWith').length)}${rmBtn('mwrm', i, n)}</div>`; }).join('');
+  return `<div class="edf"><div class="col"><span class="lab">Statuses · click a dot to recolour, a name to rename</span>${st}${addRow('st', 'New status, e.g. Needs updates')}</div><div class="col"><span class="lab">Kinds · tick App for Applications, click a name to rename</span>${kd}${addRow('kind', 'New kind, e.g. Video')}</div><div class="col"><span class="lab">Made with · click a name to rename</span>${mw}${addRow('mw', 'New option, e.g. Premiere Pro')}</div></div>`;
 }
 
 // ---------- Desktop view ----------
@@ -501,6 +501,27 @@ app.addEventListener('click', async (e) => {
         const key = v === 'kind' ? 'kinds' : 'madeWith', list = db.opt(key);
         if (!list.some((x) => x.toLowerCase() === val.toLowerCase())) db.setOpt(key, [...list, val]);
       }
+      break;
+    }
+    case 'optrn': {
+      const key = { st: 'statuses', kind: 'kinds', mw: 'madeWith' }[v];
+      const list = db.opt(key), oldName = v === 'st' ? list[i].l : list[i];
+      const raw = prompt(`Rename "${oldName}" to:`, oldName);
+      const nn = raw == null ? '' : raw.trim();
+      if (!nn || nn === oldName) return;
+      const names = list.map((x) => (v === 'st' ? x.l : x));
+      if (names.some((x, j) => j !== i && x.toLowerCase() === nn.toLowerCase())) { alert(`There is already an option called "${nn}".`); return; }
+      if (v === 'st') {
+        // Entries point at the status by an internal key, so only the label changes.
+        db.setOpt('statuses', list.map((s, j) => (j === i ? { ...s, l: nn } : s)));
+        toast(`Renamed to "${nn}"`);
+      } else {
+        const n = db.renameOption(key, v === 'kind' ? 'kind' : 'mw', oldName, nn);
+        if (v === 'kind' && S.fk === oldName) S.fk = nn;
+        if (v === 'mw' && S.fm === oldName) S.fm = nn;
+        toast(`Renamed to "${nn}"${n ? ` on ${n} entr${n > 1 ? 'ies' : 'y'}` : ''}`);
+      }
+      S.focus = null;
       break;
     }
     case 'optmv': {

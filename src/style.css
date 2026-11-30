@@ -166,6 +166,8 @@ tr.child .name { font-weight: 500; font-size: 14px }
 .edf .col { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
 .opt { display: flex; align-items: center; gap: 6px; font-size: 13.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px }
 .opt .nm { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.opt .rn { border: 0; background: transparent; color: var(--fg); font: inherit; text-align: left; padding: 2px 4px; border-radius: 4px; cursor: text }
+.opt .rn:hover { background: var(--chip); text-decoration: underline dotted }
 .opt input[type=color] { width: 22px; height: 22px; border: 0; padding: 0; background: transparent; cursor: pointer }
 .opt .hint { font: 11px var(--f-mono); color: var(--muted); display: inline-flex; gap: 4px; align-items: center }
 

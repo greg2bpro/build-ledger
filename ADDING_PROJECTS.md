@@ -79,6 +79,9 @@ the owner imports it** in the app. Importing merges it in; it never deletes anyt
 - A project the owner removed in the app is not brought back by an import.
 - Never put passwords, API keys or tokens in these files.
 
+Options can be renamed in the app (Edit filters › click a name), so use the names as they
+appear in the app today; an unknown name is added as a new option.
+
 ## Kinds already in the app
 
 App, Web app, Android app, Browser extension, Workflow, Website, WordPress theme,

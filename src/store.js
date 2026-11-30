@@ -189,6 +189,16 @@ export function moveTask(entryId, index, dir) {
   db.tasks[b.id] = { ...b, order: a.order, updatedAt: t };
   changed();
 }
+// Renames a kind or made-with option: the list, and every entry that uses it, in one go.
+export function renameOption(listKey, field, from, to) {
+  const t = stamp();
+  db.opts[listKey] = { v: opt(listKey).map((x) => (x === from ? to : x)), updatedAt: t };
+  if (listKey === 'kinds') db.opts.appKinds = { v: opt('appKinds').map((x) => (x === from ? to : x)), updatedAt: t };
+  let n = 0;
+  for (const e of entries()) if (e[field] === from) { db.entries[e.id] = { ...e, [field]: to, updatedAt: stamp() }; n++; }
+  changed();
+  return n;
+}
 export function setOpt(k, v) {
   db.opts[k] = { v, updatedAt: stamp() };
   changed();
