@@ -6,9 +6,15 @@ your list in your own Google Drive so the phone and PC share it.
 
 ## Run it on this PC
 
-Double-click **Start Build Ledger.bat**. A black window opens and then your browser opens
-at http://localhost:5173. Keep the black window open while you use the app; close it to stop.
+You don't have to: the online version (https://greg2bpro.github.io/build-ledger/) works on
+the PC too, and Chrome or Edge can install it as an app (address bar › Install icon).
 
+To run your local copy instead, double-click **Start Build Ledger.vbs**. No window opens;
+a Build Ledger icon appears in the system tray (bottom right, maybe under the ^ arrow) and
+the app opens in your browser. Right-click the tray icon to open it again or to stop it.
+If something goes wrong, the reason is written to `%TEMP%uild-ledger-tray.log`.
+
+`Start Build Ledger.bat` does the same with a visible window, which is handy for spotting errors.
 (For changing the code: `npm run dev` starts a live-reloading version on the same address.)
 
 ## Connect Google Drive (once per device)
