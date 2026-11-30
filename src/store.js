@@ -221,7 +221,7 @@ const slugId = (s) => {
 
 function applyProjectUpdates(projects) {
   let added = 0, updated = 0, notes = 0, tasks = 0;
-  const skipped = [];
+  const skipped = [], missing = [];
   const ensureInList = (key, value) => {
     if (value && !opt(key).some((x) => x.toLowerCase() === value.toLowerCase())) db.opts[key] = { v: [...opt(key), value], updatedAt: stamp() };
     return value ? opt(key).find((x) => x.toLowerCase() === value.toLowerCase()) : value;
@@ -257,7 +257,7 @@ function applyProjectUpdates(projects) {
     }
     const pNotes = Array.isArray(p.notes) ? p.notes : [];
     const pTasks = Array.isArray(p.tasks) ? p.tasks : [];
-    if (!old && !patch.name) { skipped.push(p.id); continue; }
+    if (!old && !patch.name) { missing.push(p.id); continue; }
     if (Object.keys(patch).length || pNotes.length || pTasks.length) {
       if (!patch.up && !(old && old.up === today())) patch.up = today();
     }
@@ -302,6 +302,7 @@ function applyProjectUpdates(projects) {
   if (notes) parts.push(`${notes} note${notes > 1 ? 's' : ''}`);
   if (tasks) parts.push(`${tasks} task change${tasks > 1 ? 's' : ''}`);
   if (skipped.length) parts.push(`skipped (removed earlier): ${skipped.join(', ')}`);
+  if (missing.length) parts.push(`not found (add a name to create them): ${missing.join(', ')}`);
   return parts.length ? parts.join(', ') + '.' : 'Nothing new in that file.';
 }
 
