@@ -196,11 +196,113 @@ export function setOpt(k, v) {
 
 // ---------- backup ----------
 export const exportJson = () => JSON.stringify(db, null, 2);
+// Accepts either a full backup (merged in) or a "project update" file (see ADDING_PROJECTS.md).
+// Returns a short summary of what changed.
 export function importJson(text) {
-  const incoming = JSON.parse(text);
-  if (!incoming || typeof incoming !== 'object' || !incoming.entries) throw new Error('This file does not look like a Build Ledger backup.');
+  let incoming;
+  try { incoming = JSON.parse(text); } catch { throw new Error('This file is not valid JSON.'); }
+  if (incoming && Array.isArray(incoming.projects)) return applyProjectUpdates(incoming.projects);
+  if (!incoming || typeof incoming !== 'object' || !incoming.entries) throw new Error('This file does not look like a Build Ledger backup or project update.');
   db = merge(db, incoming);
   changed();
+  return 'Backup merged in.';
+}
+
+// Small stable hash, so the same note or task imported twice gets the same id (no duplicates).
+function shortHash(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+const slugId = (s) => {
+  const id = String(s || '').trim();
+  return id.startsWith('imp-') ? id : 'imp-' + id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+};
+
+function applyProjectUpdates(projects) {
+  let added = 0, updated = 0, notes = 0, tasks = 0;
+  const skipped = [];
+  const ensureInList = (key, value) => {
+    if (value && !opt(key).some((x) => x.toLowerCase() === value.toLowerCase())) db.opts[key] = { v: [...opt(key), value], updatedAt: stamp() };
+    return value ? opt(key).find((x) => x.toLowerCase() === value.toLowerCase()) : value;
+  };
+  const statusKey = (s) => {
+    if (!s) return s;
+    const list = opt('statuses');
+    const hit = list.find((x) => x.k.toLowerCase() === s.toLowerCase() || x.l.toLowerCase() === s.toLowerCase());
+    if (hit) return hit.k;
+    const k = 's-' + shortHash(s);
+    db.opts.statuses = { v: [...list, { k, l: s, c: '#7a5fb0' }], updatedAt: stamp() };
+    return k;
+  };
+  for (const p of projects) {
+    if (!p || !(p.id || p.name)) continue;
+    const id = slugId(p.id || p.name);
+    if (db.entries[id] && db.entries[id].deleted) { skipped.push(p.name || p.id); continue; }
+    const old = entry(id);
+    const patch = {};
+    if (p.name != null) patch.name = String(p.name);
+    if (p.kind != null) patch.kind = ensureInList('kinds', String(p.kind));
+    if (p.madeWith != null) patch.mw = ensureInList('madeWith', String(p.madeWith));
+    if (p.status != null) patch.st = statusKey(String(p.status));
+    if (p.description != null) patch.desc = String(p.description);
+    if (p.launch != null) patch.launch = String(p.launch);
+    if (p.updated != null) patch.up = String(p.updated);
+    if (p.parent !== undefined) patch.parent = p.parent ? slugId(p.parent) : '';
+    if (Array.isArray(p.builtWith)) patch.tools = p.builtWith.map((t) => (Array.isArray(t) ? [String(t[0]), String(t[1] || '')] : [String(t), '']));
+    if (Array.isArray(p.locations)) {
+      patch.locs = p.locations.map((l) => (typeof l === 'string'
+        ? { type: /^https?:/i.test(l) ? 'Live site' : 'Local folder', label: '', where: l }
+        : { type: l.type || 'Local folder', label: l.label || '', where: l.where || '' })).filter((l) => l.where);
+    }
+    const pNotes = Array.isArray(p.notes) ? p.notes : [];
+    const pTasks = Array.isArray(p.tasks) ? p.tasks : [];
+    if (!old && !patch.name) { skipped.push(p.id); continue; }
+    if (Object.keys(patch).length || pNotes.length || pTasks.length) {
+      if (!patch.up && !(old && old.up === today())) patch.up = today();
+    }
+    if (!old) {
+      const t = stamp();
+      db.entries[id] = { id, kind: 'App', mw: 'Claude', st: 'idea', desc: '', locs: [], launch: '', tools: [], parent: '', up: today(), ...patch, created: t, updatedAt: t };
+      added++;
+    } else if (Object.keys(patch).some((k) => JSON.stringify(patch[k]) !== JSON.stringify(old[k]))) {
+      db.entries[id] = { ...old, ...patch, updatedAt: stamp() };
+      updated++;
+    }
+    for (const n of pNotes) {
+      const textN = typeof n === 'string' ? n : n.text;
+      const d = (typeof n === 'object' && n.date) || today();
+      if (!textN) continue;
+      const nid = `${id}-note-${shortHash(d + '|' + textN)}`;
+      if (db.notes[nid]) continue; // already imported (or deleted on purpose)
+      const t = stamp();
+      db.notes[nid] = { id: nid, entry: id, d, t: String(textN), created: t, updatedAt: t };
+      notes++;
+    }
+    for (const k of pTasks) {
+      const textT = typeof k === 'string' ? k : k.text;
+      if (!textT) continue;
+      const tid = `${id}-task-${shortHash(textT.trim().toLowerCase())}`;
+      const done = typeof k === 'object' && typeof k.done === 'boolean' ? k.done : undefined;
+      const cur = db.tasks[tid];
+      if (cur && cur.deleted) continue;
+      if (cur) {
+        if (done !== undefined && cur.done !== done) { db.tasks[tid] = { ...cur, done, updatedAt: stamp() }; tasks++; }
+        continue;
+      }
+      const list = tasksOf(id);
+      db.tasks[tid] = { id: tid, entry: id, t: String(textT), done: !!done, order: list.length ? list[list.length - 1].order + 1 : 1, updatedAt: stamp() };
+      tasks++;
+    }
+  }
+  changed();
+  const parts = [];
+  if (added) parts.push(`${added} project${added > 1 ? 's' : ''} added`);
+  if (updated) parts.push(`${updated} updated`);
+  if (notes) parts.push(`${notes} note${notes > 1 ? 's' : ''}`);
+  if (tasks) parts.push(`${tasks} task change${tasks > 1 ? 's' : ''}`);
+  if (skipped.length) parts.push(`skipped (removed earlier): ${skipped.join(', ')}`);
+  return parts.length ? parts.join(', ') + '.' : 'Nothing new in that file.';
 }
 
 export function loadExamples() {

@@ -1,4 +1,4 @@
-# Build Ledger
+﻿# Build Ledger
 
 A tracker for your apps, websites, themes, videos and other projects. It runs in the
 browser, installs on your Android phone like an app, works without internet, and keeps
@@ -18,7 +18,7 @@ at http://localhost:5173. Keep the black window open while you use the app; clos
    normal for a private app in Testing mode: click **Continue**.
 3. Tick the box that lets Build Ledger use Google Drive, and click **Continue**.
 
-Your list is saved to **My Drive › Build Ledger › build-ledger-data.json**. The app uses
+Your list is saved to **My Drive â€º Build Ledger â€º build-ledger-data.json**. The app uses
 the `drive.file` permission, so it can only see files it created itself, nothing else in
 your Drive.
 
@@ -30,9 +30,9 @@ on the device and sent to Drive the next time you sign in.
 
 In the Google Cloud console, for the project that owns the OAuth client:
 
-- **APIs & Services › Library › Google Drive API** must be **Enabled**.
-- **OAuth consent screen › Test users** must include your Google account (while the app is in Testing mode).
-- **Credentials › your Web client › Authorised JavaScript origins** must list every address
+- **APIs & Services â€º Library â€º Google Drive API** must be **Enabled**.
+- **OAuth consent screen â€º Test users** must include your Google account (while the app is in Testing mode).
+- **Credentials â€º your Web client â€º Authorised JavaScript origins** must list every address
   the app is opened from. Today that is `http://localhost:5173`. When the app is hosted
   online, add that address too (for example `https://yourname.github.io`).
 
@@ -44,7 +44,7 @@ In the Google Cloud console, for the project that owns the OAuth client:
 - Entries, notes and tasks are saved as separate pieces. If you add a note on your phone and
   rename the project on your PC, both changes are kept. If the same thing is changed on
   both, the most recent change wins.
-- **Settings › Download a backup** saves everything to a file. **Restore from a backup**
+- **Settings â€º Download a backup** saves everything to a file. **Import or restore**
   merges a backup back in and never deletes anything.
 
 ## What it can't do from a browser
@@ -55,7 +55,7 @@ File Explorer or a terminal. Web addresses open with the **Open** button.
 
 ## Installing on Android (after it is hosted online)
 
-Open the app's web address in Chrome on the phone, tap the **⋮** menu and choose
+Open the app's web address in Chrome on the phone, tap the **â‹®** menu and choose
 **Add to Home screen** (or **Install app**). It then opens full screen like any other app.
 
 ## Project files
@@ -66,3 +66,8 @@ Open the app's web address in Chrome on the phone, tap the **⋮** menu and choo
 - `src/style.css`: the look
 - `scripts/make-icons.mjs`: draws the app icons (`npm run icons`)
 - `tests/merge.test.mjs`: checks the merge rules (`node tests/merge.test.mjs`)
+
+## More
+
+- `BUILD_NOTES.md`: how the app was built, step by step
+- `ADDING_PROJECTS.md`: how to add or update one project from another session

@@ -164,8 +164,8 @@ function settingsPanel() {
   return `<div class="look">
     <div class="row" id="drivebox">${driveBox()}</div>
     <div class="row"><span class="sw"><span class="lab">Mode</span><span class="seg">${md}</span></span><span class="sw"><span class="lab">Colour</span>${sw}</span></div>
-    <div class="row"><span class="lab">Backup</span><button class="btn" data-act="export">Download a backup</button><label class="btn">Restore from a backup<input type="file" id="importfile" accept=".json,application/json" hidden></label>${all().length ? '' : '<button class="btn" data-act="examples">Add example entries</button>'}${installBtn()}</div>
-    <div class="row"><span class="hint">Restoring merges the backup into your list. It never deletes anything you have now.</span></div>
+    <div class="row"><span class="lab">Backup</span><button class="btn" data-act="export">Download a backup</button><label class="btn">Import or restore<input type="file" id="importfile" accept=".json,application/json" multiple hidden></label>${all().length ? '' : '<button class="btn" data-act="examples">Add example entries</button>'}${installBtn()}</div>
+    <div class="row"><span class="hint">Pick a backup or one or more project update files (you can select several). They are merged into your list and never delete anything.</span></div>
   </div>`;
 }
 let installEvt = null;
@@ -364,11 +364,15 @@ function render(keep) {
 }
 
 async function onImport(e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  try { db.importJson(await f.text()); toast('Backup restored and merged'); }
-  catch (err) { alert(err.message || 'Could not read that file.'); }
+  const files = [...(e.target.files || [])];
+  if (!files.length) return;
+  const lines = [];
+  for (const f of files) {
+    try { lines.push(`${f.name}: ${db.importJson(await f.text())}`); }
+    catch (err) { lines.push(`${f.name}: ${err.message || 'could not be read.'}`); }
+  }
   render();
+  alert(lines.join('\n'));
 }
 
 // ---------- events ----------
