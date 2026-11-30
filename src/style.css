@@ -76,6 +76,7 @@ th.sortable:hover { color: var(--fg) }
 .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor }
 .tool { font: 400 11.5px var(--f-mono); background: var(--chip); color: var(--fg); padding: 2px 7px; border-radius: 4px; white-space: nowrap }
 .tools { display: flex; gap: 4px; flex-wrap: wrap }
+.kind.arch { border-style: dashed; color: var(--muted) }
 .kind { font: 500 11.5px var(--f-body); border: 1px solid var(--line); color: var(--fg); padding: 1px 8px; border-radius: 99px; white-space: nowrap }
 .loc { font: 500 11px var(--f-mono); padding: 1px 7px; border-radius: 4px; white-space: nowrap }
 .loc.local { background: var(--chip); color: var(--fg) }

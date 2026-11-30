@@ -38,6 +38,7 @@ the owner imports it** in the app. Importing merges it in; it never deletes anyt
       "builtWith": ["Claude Code", "Kotlin"],
       "updated": "2026-12-01",
       "parent": "",
+      "archived": false,
       "notes": ["Added hourly rain alerts. Next: test on the watch."],
       "tasks": ["Test on the Fitbit", { "text": "Fix the icon", "done": true }]
     }
@@ -72,6 +73,8 @@ the owner imports it** in the app. Importing merges it in; it never deletes anyt
   Giving `locations` replaces the whole list, so include the existing ones too.
 - **`builtWith`** replaces the list of tools.
 - **`parent`**: the id of another project, to show this one as its add-on; `""` for none.
+- **`archived`**: `true` moves the project to the Archive tab (hidden from Applications and
+  All projects); `false` brings it back. Add-ons of an archived project are hidden with it.
 - **`updated`** is set to today automatically when anything changes, unless given.
 - A project the owner removed in the app is not brought back by an import.
 - Never put passwords, API keys or tokens in these files.

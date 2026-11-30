@@ -41,22 +41,30 @@ const hasCloud = (p) => locs(p).some((l) => !isLocal(l));
 const statuses = () => db.opt('statuses');
 const ORDER = () => statuses().map((s) => s.k);
 const LBL = (k) => { const s = statuses().find((x) => x.k === k); return s ? s.l : k || 'No status'; };
-const appKinds = () => db.opt('appKinds');
+// App kinds, in the same order as the Kinds list.
+const appKinds = () => { const a = db.opt('appKinds'), k = db.opt('kinds'); return [...k.filter((x) => a.includes(x)), ...a.filter((x) => !k.includes(x))]; };
+// Archived: the entry itself, or its parent, is archived.
+const archivedDeep = (p) => !!(p.archived || (p.parent && byId(p.parent) && byId(p.parent).archived));
+const liveKids = (id) => kids(id).filter((k) => !k.archived);
 const inApps = (p) => appKinds().includes(p.kind);
 function textMatch(p) {
   const q = S.q.toLowerCase().trim();
   if (!q) return true;
   return [p.name, p.desc, p.kind, p.mw, p.launch, ...tools(p).map((t) => t[0]), ...locs(p).map((l) => `${l.label} ${l.where}`)].join(' ').toLowerCase().includes(q);
 }
-const scope = (p) => S.tab === 'all' || inApps(p);
+const scope = (p) => !archivedDeep(p) && (S.tab === 'all' || inApps(p));
 function pass(p) {
-  const allTab = S.tab === 'all';
+  const wide = S.tab !== 'apps';
   return textMatch(p) && (!S.fs || p.st === S.fs) && (!S.fk || p.kind === S.fk) &&
-    (!allTab || ((!S.fm || p.mw === S.fm) && (!S.fw || whereOf(p) === S.fw)));
+    (!wide || ((!S.fm || p.mw === S.fm) && (!S.fw || whereOf(p) === S.fw)));
 }
-const shown = (p) => pass(p) || kids(p.id).some(pass);
-const kidsShown = (p) => (pass(p) ? kids(p.id) : kids(p.id).filter(pass));
-const listTops = () => tops().filter(scope).filter(shown);
+// Add-ons to show under an entry: on the Archive tab all of them, elsewhere only those not archived.
+const kidsFor = (p) => (S.tab === 'archive' ? kids(p.id) : liveKids(p.id));
+const shown = (p) => pass(p) || kidsFor(p).some(pass);
+const kidsShown = (p) => (pass(p) ? kidsFor(p) : kidsFor(p).filter(pass));
+// Archive tab: archived entries, with add-ons nested under an archived parent.
+const archiveTops = () => all().filter((p) => p.archived && !(p.parent && byId(p.parent) && byId(p.parent).archived));
+const listTops = () => (S.tab === 'archive' ? archiveTops() : tops().filter(scope)).filter(shown);
 const dark = () => S.mode === 'dark' || (S.mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
 function stCol(k) {
   const s = statuses().find((x) => x.k === k);
@@ -145,12 +153,14 @@ function refreshSyncUi() {
 // ---------- top bar, filters, settings ----------
 function topbar() {
   const apps = S.tab === 'apps';
-  const nApps = tops().filter(inApps).length, nAll = tops().length;
+  const live = tops().filter((p) => !archivedDeep(p));
+  const nApps = live.filter(inApps).length, nAll = live.length, nArch = all().filter((p) => p.archived).length;
+  const tab = (v, label, n) => `<button role="tab" data-act="tab" data-v="${v}" aria-selected="${S.tab === v}">${label}<span class="cnt">${n}</span></button>`;
   let h = `<div class="top"><span class="brand"><img src="./icons/icon-192.png" alt="">Build Ledger</span>` +
     (apps ? `<div class="seg" role="group" aria-label="View"><button data-act="view" data-v="desktop" aria-pressed="${S.view === 'desktop'}">Desktop</button><button data-act="view" data-v="ledger" aria-pressed="${S.view === 'ledger'}">Ledger</button></div>` : '') +
     `<span class="sp"></span>${syncChip()}<input class="search" id="q" type="search" placeholder="Search name, tools, host" aria-label="Search" value="${esc(S.q)}">` +
     `<button class="btn" data-act="look" aria-expanded="${S.look}">Settings</button><button class="btn pri" data-act="new">+ Add</button></div>` +
-    `<div class="tabs" role="tablist"><button role="tab" data-act="tab" data-v="apps" aria-selected="${apps}">Applications<span class="cnt">${nApps}</span></button><button role="tab" data-act="tab" data-v="all" aria-selected="${!apps}">All projects<span class="cnt">${nAll}</span></button></div>` +
+    `<div class="tabs" role="tablist">${tab('apps', 'Applications', nApps)}${tab('all', 'All projects', nAll)}${tab('archive', 'Archive', nArch)}</div>` +
     (S.look ? settingsPanel() : '');
   const stSel = `<select id="fs" data-f="fs" aria-label="Status"><option value="">Any status</option>${ORDER().map((k) => opt(k, LBL(k), S.fs)).join('')}</select>`;
   if (apps) {
@@ -158,7 +168,7 @@ function topbar() {
       (S.view === 'desktop' ? `<span class="sp"></span><label><span class="lab">Group by</span><select id="grp" data-f="group" aria-label="Group by">${[['status', 'Status'], ['where', 'Location']].map((o) => opt(o[0], o[1], S.group)).join('')}</select></label>` : '<span class="sp"></span>') +
       edfBtn() + '</div>';
   } else {
-    h += `<div class="sub"><span class="lab">Filter</span>${sel('fk', db.opt('kinds'), S.fk, 'All kinds')}${sel('fm', db.opt('madeWith'), S.fm, 'Any made with')}${stSel}${sel('fw', WH, S.fw, 'Any location')}<span class="sp"></span><label class="chk"><input type="checkbox" id="nest" data-f="flat" ${S.flat ? '' : 'checked'}> Nest add-ons</label>${edfBtn()}</div>`;
+    h += `<div class="sub"><span class="lab">Filter</span>${sel('fk', db.opt('kinds'), S.fk, 'All kinds')}${sel('fm', db.opt('madeWith'), S.fm, 'Any made with')}${stSel}${sel('fw', WH, S.fw, 'Any location')}<span class="sp"></span>${S.tab === 'all' ? `<label class="chk"><input type="checkbox" id="nest" data-f="flat" ${S.flat ? '' : 'checked'}> Nest add-ons</label>` : ''}${edfBtn()}</div>`;
   }
   if (S.edf) h += edfPanel();
   return h;
@@ -196,10 +206,11 @@ const rmBtn = (act, i, n) => (n
   ? `<button class="ib" disabled title="In use by ${n} entr${n > 1 ? 'ies' : 'y'}. Change those first.">×</button>`
   : `<button class="ib" data-act="${act}" data-i="${i}" aria-label="Remove" title="Remove">×</button>`);
 const addRow = (k, ph) => `<div class="addrow"><input id="add-${k}" data-go="go-${k}" placeholder="${ph}"><button class="btn sm" id="go-${k}" data-act="addopt" data-v="${k}">Add</button></div>`;
+const mvBtns = (v, i, n) => `<button class="ib" data-act="optmv" data-v="${v}" data-i="${i}" data-d="-1" aria-label="Move up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="ib" data-act="optmv" data-v="${v}" data-i="${i}" data-d="1" aria-label="Move down" title="Move down"${i < n - 1 ? '' : ' disabled'}>↓</button>`;
 function edfPanel() {
-  const st = statuses().map((s, i) => { const n = cnt('st', s.k); return `<div class="opt"><input type="color" data-f2="stc" data-i="${i}" value="${esc(s.c || '#888888')}" aria-label="Colour for ${esc(s.l)}" title="Change colour"><span class="nm">${esc(s.l)}</span><span class="hint">${n}</span>${rmBtn('strm', i, n)}</div>`; }).join('');
-  const kd = db.opt('kinds').map((k, i) => { const n = cnt('kind', k); return `<div class="opt"><span class="nm">${esc(k)}</span><label class="hint" title="Show this kind on the Applications tab"><input type="checkbox" data-act="kapp" data-i="${i}"${appKinds().includes(k) ? ' checked' : ''}>App</label><span class="hint">${n}</span>${rmBtn('krm', i, n)}</div>`; }).join('');
-  const mw = db.opt('madeWith').map((m, i) => { const n = cnt('mw', m); return `<div class="opt"><span class="nm">${esc(m)}</span><span class="hint">${n}</span>${rmBtn('mwrm', i, n)}</div>`; }).join('');
+  const st = statuses().map((s, i) => { const n = cnt('st', s.k); return `<div class="opt"><input type="color" data-f2="stc" data-i="${i}" value="${esc(s.c || '#888888')}" aria-label="Colour for ${esc(s.l)}" title="Change colour"><span class="nm">${esc(s.l)}</span><span class="hint">${n}</span>${mvBtns('st', i, statuses().length)}${rmBtn('strm', i, n)}</div>`; }).join('');
+  const kd = db.opt('kinds').map((k, i) => { const n = cnt('kind', k); return `<div class="opt"><span class="nm">${esc(k)}</span><label class="hint" title="Show this kind on the Applications tab"><input type="checkbox" data-act="kapp" data-i="${i}"${appKinds().includes(k) ? ' checked' : ''}>App</label><span class="hint">${n}</span>${mvBtns('kind', i, db.opt('kinds').length)}${rmBtn('krm', i, n)}</div>`; }).join('');
+  const mw = db.opt('madeWith').map((m, i) => { const n = cnt('mw', m); return `<div class="opt"><span class="nm">${esc(m)}</span><span class="hint">${n}</span>${mvBtns('mw', i, db.opt('madeWith').length)}${rmBtn('mwrm', i, n)}</div>`; }).join('');
   return `<div class="edf"><div class="col"><span class="lab">Statuses · click a dot to recolour</span>${st}${addRow('st', 'New status, e.g. Needs updates')}</div><div class="col"><span class="lab">Kinds · tick App to show on Applications</span>${kd}${addRow('kind', 'New kind, e.g. Video')}</div><div class="col"><span class="lab">Made with</span>${mw}${addRow('mw', 'New option, e.g. Premiere Pro')}</div></div>`;
 }
 
@@ -217,6 +228,7 @@ function emptyMsg() {
   if (!all().length) {
     return `<div class="empty"><p>No projects yet.</p><p>Click <b>+ Add</b> to make your first entry${sync.getState().phase === 'off' ? ', or connect Google Drive in <b>Settings</b> to bring in the list from your other devices' : ''}.</p></div>`;
   }
+  if (S.tab === 'archive' && !all().some((p) => p.archived)) return '<div class="empty"><p>Nothing archived yet.</p><p>Open an entry and click <b>Archive</b> to hide it from the other tabs. It will wait here, and <b>Unarchive</b> brings it back.</p></div>';
   return '<div class="empty">Nothing matches the current search and filters.</div>';
 }
 function desktopMain() {
@@ -225,7 +237,7 @@ function desktopMain() {
     if (!list.length) continue;
     any = true;
     h += `<div class="grp"><h3>${esc(label)} <span class="n">${list.length}</span></h3><div class="icons">` + list.map((p) => {
-      const k = kids(p.id).length, tl = tasksOf(p);
+      const k = liveKids(p.id).length, tl = tasksOf(p);
       return `<div class="hov"><button class="ico" data-act="sel" data-id="${p.id}" aria-pressed="${S.sel === p.id}"><span class="tile${p.st === 'idea' ? ' dashed' : ''}" style="background:hsl(${hue(p.name)} 38% 40%);--tc:${stCol(p.st)}">${esc(initials(p.name))}<span class="dot" style="color:${stCol(p.st)}"></span>${k ? `<span class="add" title="${k} add-on${k > 1 ? 's' : ''}">${k}</span>` : ''}${hasCloud(p) ? '<span class="cl" title="Has a cloud location">C</span>' : ''}</span><span class="t">${esc(p.name)}</span></button>` +
         `<span class="pop"><b>${esc(p.name)}</b><br>${esc(p.kind)} · ${esc(p.mw)}<br>${esc(p.desc)}${launchable(p) ? '<br><br>Double-click to launch' : ''}<br><br>Updated ${esc(p.up)}${tl.length ? ` · Tasks ${tdone(p)}/${tl.length}` : ''}<br>${toolTip(p)}</span></div>`;
     }).join('') + '</div></div>';
@@ -240,8 +252,8 @@ const sorted = (l) => { const f = SORTV[S.sk]; return l.slice().sort((a, b) => {
 const th = (label, key) => `<th class="sortable" data-act="sort" data-v="${key}" aria-sort="${S.sk === key ? (S.sd > 0 ? 'ascending' : 'descending') : 'none'}">${label}${S.sk === key ? (S.sd > 0 ? ' ▲' : ' ▼') : ''}</th>`;
 function ledgerMain() {
   let rows = '';
-  const allTab = S.tab === 'all';
-  if (allTab && S.flat) sorted(all().filter(pass)).forEach((p) => { rows += row(p, false, 0, false, true); });
+  const allTab = S.tab !== 'apps';
+  if (S.tab === 'all' && S.flat) sorted(all().filter((p) => !archivedDeep(p)).filter(pass)).forEach((p) => { rows += row(p, false, 0, false, true); });
   else sorted(listTops()).forEach((p) => {
     const k = kidsShown(p), col = S.collapsed[p.id];
     rows += row(p, false, k.length, col);
@@ -260,7 +272,7 @@ function whereCell(p) {
   return `<div class="where">${l ? '<span class="loc local">Local</span>' : ''}${c ? '<span class="loc cloud">Cloud</span>' : ''}</div>${hosts.length ? `<div class="host">${esc(hosts.slice(0, 2).join(', '))}</div>` : ''}`;
 }
 function row(p, child, n, col, flat) {
-  const allTab = S.tab === 'all';
+  const allTab = S.tab !== 'apps';
   const tl = tasksOf(p);
   const par = flat && p.parent ? byId(p.parent) : null;
   const nm = `<td><div class="name">${!child && n ? `<button class="car" data-act="fold" data-id="${p.id}" aria-label="Fold add-ons">${col ? '▸' : '▾'}</button>` : (!child && !flat ? '<span style="width:18px"></span>' : '')}${esc(p.name)}${!child && n ? ` <span class="cnt">${n} add-on${n > 1 ? 's' : ''}</span>` : ''}${tl.length ? ` <span class="cnt">${tdone(p)}/${tl.length} tasks</span>` : ''}${par ? ` <span class="cnt">add-on of ${esc(par.name)}</span>` : ''}</div><div class="desc" style="padding-left:${child || flat ? 0 : 24}px">${esc(p.desc)}</div></td>`;
@@ -324,14 +336,14 @@ function detail() {
     return `<div class="lrow"><div class="h"><span><span class="loc ${loc ? 'local' : 'cloud'}">${loc ? 'Local' : 'Cloud'}</span> <span style="font-size:13px;font-weight:500">${esc(l.type)}${l.label ? ' · ' + esc(l.label) : ''}</span></span>${action}</div><div class="path">${url ? `<a href="${esc(l.where)}" target="_blank" rel="noopener">${esc(l.where)}</a>` : esc(l.where)}</div></div>`;
   }).join('') : '<div class="mono">Not created yet. Add a location when it exists.</div>';
   let h = `<aside class="detail"><div class="dh"><div><div class="eyebrow">${par ? `Add-on of <button class="link" data-act="sel" data-id="${par.id}">${esc(par.name)}</button>` : 'Entry'}</div><h3>${esc(p.name)}</h3></div><div class="right">${pill(p.st)}${closeBtn}</div></div>` +
-    `<div class="chips"><span class="kind">${esc(p.kind)}</span><span class="kind">Made with: ${esc(p.mw)}</span></div>` +
-    `<div class="acts">${launchable(p) ? '<button class="btn pri" data-act="launch">▶ Launch</button><button class="btn" data-act="edit">Edit</button>' : '<button class="btn pri" data-act="edit">Edit</button>'}<button class="btn" data-act="bump" title="Set the updated date to today">Mark updated today</button></div>` +
+    `<div class="chips">${archivedDeep(p) ? `<span class="kind arch">${p.archived ? 'Archived' : 'Archived with ' + esc(par ? par.name : 'its parent')}</span>` : ''}<span class="kind">${esc(p.kind)}</span><span class="kind">Made with: ${esc(p.mw)}</span></div>` +
+    `<div class="acts">${launchable(p) ? '<button class="btn pri" data-act="launch">▶ Launch</button><button class="btn" data-act="edit">Edit</button>' : '<button class="btn pri" data-act="edit">Edit</button>'}<button class="btn" data-act="bump" title="Set the updated date to today">Mark updated today</button><button class="btn" data-act="archive" title="${p.archived ? 'Show it in Applications and All projects again' : 'Hide it from Applications and All projects; it stays in the Archive tab'}">${p.archived ? 'Unarchive' : 'Archive'}</button></div>` +
     (p.desc ? `<p style="font-size:14px;white-space:pre-wrap">${esc(p.desc)}</p>` : '') +
     `<div><div class="eyebrow" style="margin-bottom:7px">Where it lives</div><div class="addons">${lc}</div></div>` +
     `<dl class="kv">${p.launch ? `<dt>Launch</dt><dd><div class="pathrow"><div class="path">${esc(p.launch)}</div><button class="btn sm" data-act="copylaunch">Copy</button></div></dd>` : ''}` +
     `<dt>Updated</dt><dd class="date">${esc(p.up)}</dd>${tl ? `<dt>Built with</dt><dd style="display:flex;flex-direction:column;gap:7px">${tl}</dd>` : ''}</dl>` +
     tasksBlock(p) + logBlock(p);
-  if (!par) h += `<div><div class="eyebrow" style="margin-bottom:7px">Add-ons and parts (${k.length})</div><div class="addons">${k.map((c) => `<button class="ao" data-act="sel" data-id="${c.id}"><span>${esc(c.name)} <span class="kind">${esc(c.kind)}</span></span>${pill(c.st)}</button>`).join('')}<button class="btn sm" data-act="newaddon" data-id="${p.id}" style="align-self:flex-start">+ Add add-on</button></div></div>`;
+  if (!par) h += `<div><div class="eyebrow" style="margin-bottom:7px">Add-ons and parts (${k.length})</div><div class="addons">${k.map((c) => `<button class="ao" data-act="sel" data-id="${c.id}"><span>${esc(c.name)} <span class="kind">${esc(c.kind)}</span>${c.archived ? ' <span class="kind arch">Archived</span>' : ''}</span>${pill(c.st)}</button>`).join('')}<button class="btn sm" data-act="newaddon" data-id="${p.id}" style="align-self:flex-start">+ Add add-on</button></div></div>`;
   return h + '</aside>';
 }
 
@@ -489,6 +501,21 @@ app.addEventListener('click', async (e) => {
         const key = v === 'kind' ? 'kinds' : 'madeWith', list = db.opt(key);
         if (!list.some((x) => x.toLowerCase() === val.toLowerCase())) db.setOpt(key, [...list, val]);
       }
+      break;
+    }
+    case 'optmv': {
+      const key = { st: 'statuses', kind: 'kinds', mw: 'madeWith' }[v], list = db.opt(key).slice(), j = i + Number(t.dataset.d);
+      if (j < 0 || j >= list.length) break;
+      [list[i], list[j]] = [list[j], list[i]];
+      db.setOpt(key, list);
+      break;
+    }
+    case 'archive': {
+      const nowArchived = !cur.archived;
+      db.touchEntry(cur.id, { archived: nowArchived });
+      toast(nowArchived ? `${cur.name} moved to the Archive tab` : `${cur.name} is back in your lists`);
+      if (S.tab !== 'archive' && nowArchived) S.sel = null;
+      if (S.tab === 'archive' && !nowArchived) S.sel = null;
       break;
     }
     case 'strm': { const list = statuses(), sk = list[i].k; db.setOpt('statuses', list.filter((_, j) => j !== i)); if (S.fs === sk) S.fs = ''; break; }

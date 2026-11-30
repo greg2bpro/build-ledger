@@ -248,6 +248,7 @@ function applyProjectUpdates(projects) {
     if (p.description != null) patch.desc = String(p.description);
     if (p.launch != null) patch.launch = String(p.launch);
     if (p.updated != null) patch.up = String(p.updated);
+    if (p.archived !== undefined) patch.archived = !!p.archived;
     if (p.parent !== undefined) patch.parent = p.parent ? slugId(p.parent) : '';
     if (Array.isArray(p.builtWith)) patch.tools = p.builtWith.map((t) => (Array.isArray(t) ? [String(t[0]), String(t[1] || '')] : [String(t), '']));
     if (Array.isArray(p.locations)) {
