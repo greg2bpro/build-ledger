@@ -145,6 +145,13 @@ export function touchEntry(id, patch) {
   const e = entry(id);
   if (e) putEntry({ ...e, ...patch });
 }
+// Copies one entry (not its add-ons, notes or tasks) as "<name> (copy)": new id, fresh timestamps, never archived.
+export function duplicateEntry(id) {
+  const e = entry(id);
+  if (!e) return null;
+  const { id: _id, created: _c, updatedAt: _u, archived: _a, ...rest } = structuredClone(e);
+  return putEntry({ ...rest, name: `${e.name} (copy)`, up: today() });
+}
 export function deleteEntry(id) {
   const gone = [id, ...entries().filter((e) => e.parent === id).map((e) => e.id)];
   const t = stamp();

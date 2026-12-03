@@ -250,6 +250,14 @@ function desktopMain() {
 const SORTV = { name: (p) => p.name.toLowerCase(), kind: (p) => p.kind || '', st: (p) => ORDER().indexOf(p.st), mw: (p) => p.mw || '', where: (p) => WH.indexOf(whereOf(p)), up: (p) => p.up || '' };
 const sorted = (l) => { const f = SORTV[S.sk]; return l.slice().sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * S.sd; }); };
 const th = (label, key) => `<th class="sortable" data-act="sort" data-v="${key}" aria-sort="${S.sk === key ? (S.sd > 0 ? 'ascending' : 'descending') : 'none'}">${label}${S.sk === key ? (S.sd > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+const SORT_LABELS = { name: 'Name', kind: 'Kind', st: 'Status', mw: 'Made with', where: 'Where', up: 'Last updated' };
+// Compact sort control for narrow screens (hidden by CSS on wider ones). Shares S.sk / S.sd with the column headers.
+function sortBar(allTab) {
+  const keys = allTab ? ['name', 'kind', 'st', 'mw', 'where', 'up'] : ['name', 'st', 'where', 'up'];
+  const asc = S.sd > 0;
+  return `<div class="sortbar"><label>Sort<select id="sortsel" aria-label="Sort by">${keys.map((k) => `<option value="${k}"${S.sk === k ? ' selected' : ''}>${SORT_LABELS[k]}</option>`).join('')}</select></label>` +
+    `<button class="btn sm" data-act="sortdir" aria-label="${asc ? 'Ascending' : 'Descending'}, tap to reverse" title="${asc ? 'Ascending' : 'Descending'}">${asc ? '↑ Asc' : '↓ Desc'}</button></div>`;
+}
 function ledgerMain() {
   let rows = '';
   const allTab = S.tab !== 'apps';
@@ -263,7 +271,7 @@ function ledgerMain() {
   const head = allTab
     ? th('Project', 'name') + th('Kind', 'kind') + th('Status', 'st') + th('Made with', 'mw') + th('Where', 'where') + th('Updated', 'up')
     : th('Project', 'name') + th('Status', 'st') + '<th>Built with</th>' + th('Where', 'where') + th('Updated', 'up');
-  return `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  return `${sortBar(allTab)}<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 function whereCell(p) {
   const l = locs(p).some(isLocal), c = hasCloud(p);
@@ -275,7 +283,7 @@ function row(p, child, n, col, flat) {
   const allTab = S.tab !== 'apps';
   const tl = tasksOf(p);
   const par = flat && p.parent ? byId(p.parent) : null;
-  const nm = `<td><div class="name">${!child && n ? `<button class="car" data-act="fold" data-id="${p.id}" aria-label="Fold add-ons">${col ? '▸' : '▾'}</button>` : (!child && !flat ? '<span style="width:18px"></span>' : '')}${esc(p.name)}${!child && n ? ` <span class="cnt">${n} add-on${n > 1 ? 's' : ''}</span>` : ''}${tl.length ? ` <span class="cnt">${tdone(p)}/${tl.length} tasks</span>` : ''}${par ? ` <span class="cnt">add-on of ${esc(par.name)}</span>` : ''}</div><div class="desc" style="padding-left:${child || flat ? 0 : 24}px">${esc(p.desc)}</div></td>`;
+  const nm = `<td${S.tab === 'all' ? ' class="nmcell"' : ''}><div class="name">${!child && n ? `<button class="car" data-act="fold" data-id="${p.id}" aria-label="Fold add-ons">${col ? '▸' : '▾'}</button>` : (!child && !flat ? '<span style="width:18px"></span>' : '')}${esc(p.name)}${!child && n ? ` <span class="cnt">${n} add-on${n > 1 ? 's' : ''}</span>` : ''}${tl.length ? ` <span class="cnt">${tdone(p)}/${tl.length} tasks</span>` : ''}${par ? ` <span class="cnt">add-on of ${esc(par.name)}</span>` : ''}</div>${S.tab === 'all' ? `<button class="ib rowdup" data-act="dup" data-id="${p.id}" aria-label="Duplicate ${esc(p.name)}" title="Duplicate">⧉ Duplicate</button>` : ''}<div class="desc" style="padding-left:${child || flat ? 0 : 24}px">${esc(p.desc)}</div></td>`;
   const t = tools(p);
   const tlCell = `<td><div class="tools">${t.slice(0, 2).map((x) => `<span class="tool">${esc(x[0])}</span>`).join('')}${t.length > 2 ? `<span class="tool">+${t.length - 2}</span>` : ''}</div></td>`;
   const cells = allTab
@@ -337,7 +345,7 @@ function detail() {
   }).join('') : '<div class="mono">Not created yet. Add a location when it exists.</div>';
   let h = `<aside class="detail"><div class="dh"><div><div class="eyebrow">${par ? `Add-on of <button class="link" data-act="sel" data-id="${par.id}">${esc(par.name)}</button>` : 'Entry'}</div><h3>${esc(p.name)}</h3></div><div class="right">${pill(p.st)}${closeBtn}</div></div>` +
     `<div class="chips">${archivedDeep(p) ? `<span class="kind arch">${p.archived ? 'Archived' : 'Archived with ' + esc(par ? par.name : 'its parent')}</span>` : ''}<span class="kind">${esc(p.kind)}</span><span class="kind">Made with: ${esc(p.mw)}</span></div>` +
-    `<div class="acts">${launchable(p) ? '<button class="btn pri" data-act="launch">▶ Launch</button><button class="btn" data-act="edit">Edit</button>' : '<button class="btn pri" data-act="edit">Edit</button>'}<button class="btn" data-act="bump" title="Set the updated date to today">Mark updated today</button><button class="btn" data-act="archive" title="${p.archived ? 'Show it in Applications and All projects again' : 'Hide it from Applications and All projects; it stays in the Archive tab'}">${p.archived ? 'Unarchive' : 'Archive'}</button></div>` +
+    `<div class="acts">${launchable(p) ? '<button class="btn pri" data-act="launch">▶ Launch</button><button class="btn" data-act="edit">Edit</button>' : '<button class="btn pri" data-act="edit">Edit</button>'}<button class="btn" data-act="bump" title="Set the updated date to today">Mark updated today</button><button class="btn" data-act="dup" title="Make a copy of this entry (add-ons, notes and tasks are not copied)">Duplicate</button><button class="btn" data-act="archive" title="${p.archived ? 'Show it in Applications and All projects again' : 'Hide it from Applications and All projects; it stays in the Archive tab'}">${p.archived ? 'Unarchive' : 'Archive'}</button></div>` +
     (p.desc ? `<p style="font-size:14px;white-space:pre-wrap">${esc(p.desc)}</p>` : '') +
     `<div><div class="eyebrow" style="margin-bottom:7px">Where it lives</div><div class="addons">${lc}</div></div>` +
     `<dl class="kv">${p.launch ? `<dt>Launch</dt><dd><div class="pathrow"><div class="path">${esc(p.launch)}</div><button class="btn sm" data-act="copylaunch">Copy</button></div></dd>` : ''}` +
@@ -453,6 +461,10 @@ function readForm() {
   return { g, ls };
 }
 
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'sortsel') { S.sk = e.target.value; S.sd = 1; render(); }
+});
+
 app.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-act]');
   if (!t) return;
@@ -462,6 +474,7 @@ app.addEventListener('click', async (e) => {
     case 'fold': e.stopPropagation(); S.collapsed[id] = !S.collapsed[id]; break;
     case 'view': S.view = v; savePrefs(); break;
     case 'tab': S.tab = v; S.sk = 'name'; S.sd = 1; S.fk = ''; savePrefs(); break;
+    case 'sortdir': S.sd = -S.sd; break;
     case 'sort': if (S.sk === v) S.sd = -S.sd; else { S.sk = v; S.sd = 1; } break;
     case 'mode': S.mode = v; savePrefs(); break;
     case 'accent': S.accent = v; savePrefs(); break;
@@ -556,6 +569,14 @@ app.addEventListener('click', async (e) => {
       break;
     }
     case 'lgdel': if (!confirm('Delete this note?')) return; db.deleteNote(t.dataset.nid); break;
+    case 'dup': {
+      const src = byId(id || S.sel);
+      const copyRec = src && db.duplicateEntry(src.id);
+      if (!copyRec) return;
+      S.sel = copyRec.id; S.editing = copyRec.id; S.adding = null; S.formRows = 1; S.focus = 'f-name';
+      toast(`Duplicated ${src.name}`);
+      break;
+    }
     case 'bump': db.touchEntry(cur.id, { up: db.today() }); toast('Marked updated today'); break;
     case 'copyloc': copy(locs(cur)[i].where); return;
     case 'openloc': localAction('open', { folder: locs(cur)[i].where }); return;

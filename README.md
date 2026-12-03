@@ -79,6 +79,12 @@ Open the app's web address in Chrome on the phone, tap the **⋮** menu and choo
 - `src/style.css`: the look
 - `scripts/make-icons.mjs`: draws the app icons (`npm run icons`)
 - `tests/merge.test.mjs`: checks the merge rules (`node tests/merge.test.mjs`)
+- `tests/duplicate.test.mjs`: checks the Duplicate action (`node tests/duplicate.test.mjs`)
+
+## Duplicate and sorting
+
+- **Duplicate**: the button in an entry's panel (and the Duplicate link on each row of All projects) makes a copy called "name (copy)" and opens it for editing. Only the entry itself is copied, not its add-ons, notes or tasks.
+- **Sort on a phone**: narrow screens show a small Sort bar above the list (a field picker plus an up/down button). It shares its setting with the column headers.
 
 ## More
 
